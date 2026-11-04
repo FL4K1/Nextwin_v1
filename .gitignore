@@ -48,3 +48,4 @@ blockchain/typechain-types/
 coverage/
 htmlcov/
 .coverage
+.neon
