@@ -1,9 +1,4 @@
 {
   "version": 2,
-  "framework": "nextjs",
-  "env": {
-    "NEXT_PUBLIC_API_URL": "https://nexttwin-api.onrender.com/api",
-    "NEXT_PUBLIC_WS_URL": "wss://nexttwin-api.onrender.com/ws",
-    "NEXT_PUBLIC_AI_URL": "https://nexttwin-api.onrender.com/api"
-  }
+  "framework": "nextjs"
 }

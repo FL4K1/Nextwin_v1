@@ -1,7 +1,24 @@
 // API Configuration and Fetch Helpers
+import {
+  isShowcaseMode,
+  SHOWCASE_TOKEN_VALUE,
+  runShowcaseSimulation,
+  runShowcaseGeospatial,
+  runShowcaseBehavioral,
+  runShowcaseSimilarity,
+  runShowcaseScribe,
+  runShowcaseVoiceLog,
+} from "./showcase";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 const AI_BASE = process.env.NEXT_PUBLIC_AI_URL || "http://localhost:8100";
 const WS_BASE = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000/ws";
+
+function isActiveShowcaseSession(): boolean {
+  if (!isShowcaseMode()) return false;
+  const tok = getToken();
+  return !tok || tok === SHOWCASE_TOKEN_VALUE;
+}
 
 // ─── Auth Token Management ─────────────────────────────────
 let accessToken: string | null = null;
@@ -315,8 +332,10 @@ export const vitalsAPI = {
       method: "POST",
     }),
 
-  getTimelineData: (hours = 24) =>
-    apiFetch<VitalReading[]>(`/patients/vitals/timeline/?hours=${hours}`),
+  getTimelineData: (hours = 24) => {
+    if (isActiveShowcaseSession()) return Promise.resolve<VitalReading[]>([]);
+    return apiFetch<VitalReading[]>(`/patients/vitals/timeline/?hours=${hours}`);
+  },
 };
 
 // ─── Records API ────────────────────────────────────────────
@@ -351,6 +370,9 @@ export interface Consultation {
 
 export const recordsAPI = {
   list: (recordType?: string) => {
+    if (isActiveShowcaseSession()) {
+      return Promise.resolve<{ results: MedicalRecord[] }>({ results: [] });
+    }
     const query = recordType && recordType !== "all" ? `?record_type=${encodeURIComponent(recordType)}` : "";
     return apiFetch<{ results: MedicalRecord[] } | MedicalRecord[]>(`/patients/records/${query}`);
   },
@@ -544,11 +566,15 @@ export class VitalsWebSocket {
 export const vitalsSocket = new VitalsWebSocket();
 
 export const simulationAPI = {
-  run: (patientId: string, scenario: Record<string, boolean>) =>
-    apiFetch<SimulationResponse>(`/patients/twin/simulate/`, {
+  run: (patientId: string, scenario: Record<string, boolean>) => {
+    if (isActiveShowcaseSession()) {
+      return Promise.resolve(runShowcaseSimulation(scenario));
+    }
+    return apiFetch<SimulationResponse>(`/patients/twin/simulate/`, {
       method: "POST",
       body: JSON.stringify(scenario),
-    }),
+    });
+  },
 };
 
 // ─── Geospatial API (IDF Step 12) ───────────────────────────
@@ -570,11 +596,15 @@ export interface GeospatialResponse {
 }
 
 export const geospatialAPI = {
-  analyze: (lat: number, lng: number, risk_scores?: Record<string, number>) =>
-    apiFetch<GeospatialResponse>("/geospatial/", {
+  analyze: (lat: number, lng: number, risk_scores?: Record<string, number>) => {
+    if (isActiveShowcaseSession()) {
+      return Promise.resolve(runShowcaseGeospatial(lat, lng));
+    }
+    return apiFetch<GeospatialResponse>("/geospatial/", {
       method: "POST",
       body: JSON.stringify({ lat, lng, risk_scores }),
-    }),
+    });
+  },
 };
 
 // ─── Behavioral AI API (IDF Step 15) ────────────────────────
@@ -591,11 +621,15 @@ export const behavioralAPI = {
   analyze: (data: {
     vitals?: unknown[]; voice_text?: string;
     sleep_hours?: number; activity_minutes?: number;
-  }) =>
-    apiFetch<BehavioralResponse>("/behavioral/", {
+  }) => {
+    if (isActiveShowcaseSession()) {
+      return Promise.resolve(runShowcaseBehavioral());
+    }
+    return apiFetch<BehavioralResponse>("/behavioral/", {
       method: "POST",
       body: JSON.stringify(data),
-    }),
+    });
+  },
 };
 
 // ─── Patient Similarity API (IDF Step 16) ───────────────────
@@ -608,11 +642,15 @@ export interface SimilarityResponse {
 }
 
 export const similarityAPI = {
-  findSimilar: (vitals: unknown[], top_k = 3) =>
-    apiFetch<SimilarityResponse>("/similarity/", {
+  findSimilar: (vitals: unknown[], top_k = 3) => {
+    if (isActiveShowcaseSession()) {
+      return Promise.resolve(runShowcaseSimilarity());
+    }
+    return apiFetch<SimilarityResponse>("/similarity/", {
       method: "POST",
       body: JSON.stringify({ vitals, top_k }),
-    }),
+    });
+  },
 };
 
 // ─── Federated Learning API (IDF Step 8) ────────────────────
@@ -622,8 +660,18 @@ export const federatedAPI = {
 
 export const api = {
   get: <T>(url: string, base = API_BASE) => apiFetch<T>(url, { method: "GET" }, base),
-  post: <T>(url: string, body: unknown, base = API_BASE) =>
-    apiFetch<T>(url, { method: "POST", body: JSON.stringify(body) }, base),
+  post: <T>(url: string, body: unknown, base = API_BASE) => {
+    if (isActiveShowcaseSession()) {
+      const payload = (body || {}) as Record<string, string>;
+      if (url.includes("/scribe")) {
+        return Promise.resolve(runShowcaseScribe(payload.transcript || "") as unknown as T);
+      }
+      if (url.includes("/voice-log")) {
+        return Promise.resolve(runShowcaseVoiceLog(payload.text || "") as unknown as T);
+      }
+    }
+    return apiFetch<T>(url, { method: "POST", body: JSON.stringify(body) }, base);
+  },
   put: <T>(url: string, body: unknown, base = API_BASE) =>
     apiFetch<T>(url, { method: "PUT", body: JSON.stringify(body) }, base),
   delete: <T>(url: string, base = API_BASE) => apiFetch<T>(url, { method: "DELETE" }, base),

@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { motion, AnimatePresence } from "framer-motion";
-import { User, Mail, Lock, ArrowRight, ShieldCheck, AlertCircle, Heart } from "lucide-react";
+import { User, Mail, Lock, ArrowRight, ShieldCheck, AlertCircle, Heart, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { isShowcaseMode } from "@/lib/showcase";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -15,7 +16,8 @@ export default function RegisterPage() {
     role: "patient" as "patient" | "doctor",
   });
   const [error, setError] = useState<string | null>(null);
-  const { register, loading } = useAuth();
+  const { register, enterShowcaseDemo, loading } = useAuth();
+  const showcase = isShowcaseMode();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -180,6 +182,19 @@ export default function RegisterPage() {
               <div className="absolute inset-0 bg-white/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-500" />
             </button>
           </form>
+
+          {showcase && (
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={enterShowcaseDemo}
+                className="w-full py-3 rounded-xl font-medium text-sm bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 flex items-center justify-center gap-2 transition-all"
+              >
+                <Sparkles size={16} />
+                <span>Explore Live Interactive Demo</span>
+              </button>
+            </div>
+          )}
 
           <div className="mt-6 pt-6 border-t border-white/10 text-center">
             <p className="text-gray-400 text-sm">

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { authAPI, UserProfile, getToken, clearToken, setTokens } from "./api";
+import { isShowcaseMode, SHOWCASE_TOKEN_VALUE, SHOWCASE_USER } from "./showcase";
 
 interface Profile {
   id: string;
@@ -23,6 +24,7 @@ interface AuthContextType {
   login: (credentials: { email?: string; username?: string; password: string }) => Promise<void>;
   register: (data: { email: string; password: string; username: string; first_name?: string; last_name?: string; role?: string }) => Promise<void>;
   logout: () => void;
+  enterShowcaseDemo: () => void;
   isAuthenticated: boolean;
 }
 
@@ -44,6 +46,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const isExplicitDemoNoLogin =
       process.env.NODE_ENV !== "production" &&
       process.env.NEXT_PUBLIC_DEMO_NO_LOGIN === "true";
+
+    if (isShowcaseMode() && (!token || token === SHOWCASE_TOKEN_VALUE)) {
+      if (!token) {
+        setTokens(SHOWCASE_TOKEN_VALUE);
+      }
+      setUser(SHOWCASE_USER);
+      setProfile(SHOWCASE_USER as Profile);
+      setLoading(false);
+      return;
+    }
 
     if (!token) {
       if (isExplicitDemoNoLogin) {
@@ -141,6 +153,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const enterShowcaseDemo = () => {
+    setTokens(SHOWCASE_TOKEN_VALUE);
+    setUser(SHOWCASE_USER);
+    setProfile(SHOWCASE_USER as Profile);
+    router.push("/");
+  };
+
   const logout = () => {
     clearToken();
     setUser(null);
@@ -157,6 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         logout,
+        enterShowcaseDemo,
         isAuthenticated: !!user,
       }}
     >
