@@ -9,6 +9,7 @@ import {
   AlertCircle, CheckCircle2, Loader2, X, RefreshCw, Trash2
 } from "lucide-react";
 import { recordsAPI, MedicalRecord, ApiError, getToken } from "@/lib/api";
+import { isShowcaseMode, SHOWCASE_TOKEN_VALUE, buildShowcaseClinicalSvgUrl } from "@/lib/showcase";
 
 const recordTypes = [
   { key: "all", label: "All", icon: FileText },
@@ -175,6 +176,31 @@ export default function RecordsView() {
       return;
     }
 
+    if (isShowcaseMode() && getToken() === SHOWCASE_TOKEN_VALUE) {
+      const localUrl = URL.createObjectURL(selectedFile);
+      const demoUploaded: MedicalRecord = {
+        id: `showcase-${Date.now()}`,
+        title: uploadTitle.trim(),
+        record_type: uploadType,
+        description: uploadDescription.trim() || "Uploaded in Interactive Showcase Mode.",
+        provider: "Alex Mercer (Showcase)",
+        created_at: new Date().toISOString(),
+        is_encrypted: true,
+        file_url: localUrl,
+        file_name: selectedFile.name,
+        file_size: selectedFile.size,
+        mime_type: selectedFile.type,
+      };
+      setRecords((prev) => [demoUploaded, ...prev]);
+      setUploadSuccess(`"${demoUploaded.title}" added to interactive showcase vault!`);
+      setSelectedFile(null);
+      setUploadTitle("");
+      setUploadDescription("");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setShowUpload(false);
+      return;
+    }
+
     setIsUploading(true);
     setUploadError(null);
     setUploadSuccess(null);
@@ -225,6 +251,16 @@ export default function RecordsView() {
   const handleViewRecord = async (record: MedicalRecord) => {
     if (record.file_url) {
       setPreviewAsset({ record, url: record.file_url, isFreshUrl: false });
+      return;
+    }
+
+    if (isShowcaseMode() && String(record.id).startsWith("demo-")) {
+      const previewUrl = buildShowcaseClinicalSvgUrl(record);
+      setPreviewAsset({
+        record: { ...record, mime_type: "image/svg+xml", file_name: `${record.title}.svg` },
+        url: previewUrl,
+        isFreshUrl: true,
+      });
       return;
     }
 
@@ -745,7 +781,7 @@ export default function RecordsView() {
 
               {/* Asset Content Rendering */}
               <div className="rounded-xl bg-black/40 border border-white/[0.04] p-3 text-center min-h-[240px] flex items-center justify-center">
-                {previewAsset.url.match(/\.(jpg|jpeg|png|webp)($|\?)/i) || previewAsset.record.mime_type?.startsWith("image/") ? (
+                {previewAsset.url.match(/\.(jpg|jpeg|png|webp)($|\?)/i) || previewAsset.url.startsWith("data:image/") || previewAsset.record.mime_type?.startsWith("image/") ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={previewAsset.url}
