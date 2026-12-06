@@ -80,9 +80,9 @@ function OverviewDashboard() {
       <div className="grid grid-cols-12 gap-6">
         <motion.div className="col-span-12 lg:col-span-7 glass-card p-0 overflow-hidden" style={{ height: "420px" }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1, duration: 0.6 }}>
           <div className="relative h-full">
-            <div className="absolute top-4 left-5 z-10">
+            <div className="absolute bottom-5 left-6 z-10 pointer-events-none">
               <h2 className="text-lg font-semibold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-violet-400">Digital Twin Model</h2>
-              <p className="text-xs text-slate-500 mt-1">Real-time health state visualization</p>
+              <p className="text-xs text-slate-400 mt-0.5">Real-time health state visualization</p>
             </div>
             <DigitalTwinViewer />
           </div>
